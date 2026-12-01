@@ -801,7 +801,13 @@ export function KitchenProvider({ children }: { children: React.ReactNode }) {
     paymentMethod: "Cash on Delivery (COD)" | "Online UPI / Cards";
     whatsAppOptIn: boolean;
   }): Order => {
-    const newOrderId = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+    const existingOrderIds = new Set(orders.map((o) => o.id));
+    let newOrderId = "";
+    do {
+      const timePart = Date.now().toString(36).toUpperCase();
+      const randomPart = Math.random().toString(36).substring(2, 5).padEnd(3, "0").toUpperCase();
+      newOrderId = `ORD-${timePart}${randomPart}`;
+    } while (existingOrderIds.has(newOrderId));
     const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
     const newOrder: Order = {
