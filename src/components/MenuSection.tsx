@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useCallback, useRef, useEffect } from "react";
 import Image from "next/image";
 import { useKitchen } from "@/context/KitchenContext";
 import { Category, MenuItem } from "@/types";
@@ -8,6 +8,15 @@ import { Plus, Minus, AlertCircle, Flame, Star, Check } from "lucide-react";
 import { ItemCustomizationModal, CustomSizeOption } from "./ItemCustomizationModal";
 import { FoodCard } from "./FoodCard";
 import { NewlyLaunchedSection } from "./NewlyLaunchedSection";
+
+// Simple debounce utility
+function debounce<T extends (...args: unknown[]) => void>(fn: T, ms: number): T {
+  let timeoutId: ReturnType<typeof setTimeout>;
+  return ((...args: unknown[]) => {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => fn(...args), ms);
+  }) as T;
+}
 
 const MENU_CATEGORIES: Category[] = [
   "All",
@@ -208,31 +217,34 @@ export function MenuSection() {
   const [isPillsFixed, setIsPillsFixed] = React.useState(false);
   const isClickScrollingRef = React.useRef(false);
 
-  // Monitor scroll to pin the category pill bar directly below the search section
-  React.useEffect(() => {
-    const handleScroll = () => {
+  // Debounced scroll handler for pinning category pill bar
+  const handleScrollDebounced = React.useCallback(
+    debounce(() => {
       if (!pillBarAnchorRef.current) return;
       const rect = pillBarAnchorRef.current.getBoundingClientRect();
       const searchHeight = window.innerWidth >= 768 ? 72 : 52;
       // Fixed when the category bar anchor meets or scrolls past the bottom of the fixed search bar
       setIsPillsFixed(rect.top <= searchHeight);
-    };
+    }, 50),
+    []
+  );
 
-    handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("resize", handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("resize", handleScroll);
-    };
-  }, []);
-
-  // Scroll spy to highlight active category as the user scrolls through dishes
+  // Monitor scroll to pin the category pill bar directly below the search section
   React.useEffect(() => {
-    if (selectedCategory === "Under ₹99" || searchQuery.trim()) return;
+    handleScrollDebounced();
+    window.addEventListener("scroll", handleScrollDebounced, { passive: true });
+    window.addEventListener("resize", handleScrollDebounced, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScrollDebounced);
+      window.removeEventListener("resize", handleScrollDebounced);
+    };
+  }, [handleScrollDebounced]);
 
-    const handleScrollSpy = () => {
+  // Debounced scroll spy handler
+  const handleScrollSpyDebounced = React.useCallback(
+    debounce(() => {
       if (isClickScrollingRef.current) return;
+      if (selectedCategory === "Under ₹99" || searchQuery.trim()) return;
 
       const headerOffset = window.innerWidth >= 768 ? 130 : 110;
 
@@ -248,11 +260,15 @@ export function MenuSection() {
           }
         }
       }
-    };
+    }, 100),
+    [selectedCategory, searchQuery, setSelectedCategory]
+  );
 
-    window.addEventListener("scroll", handleScrollSpy, { passive: true });
-    return () => window.removeEventListener("scroll", handleScrollSpy);
-  }, [selectedCategory, searchQuery, setSelectedCategory]);
+  // Scroll spy to highlight active category as the user scrolls through dishes
+  React.useEffect(() => {
+    window.addEventListener("scroll", handleScrollSpyDebounced, { passive: true });
+    return () => window.removeEventListener("scroll", handleScrollSpyDebounced);
+  }, [handleScrollSpyDebounced]);
 
   const scrollToCategory = (category: Category) => {
     isClickScrollingRef.current = true;
