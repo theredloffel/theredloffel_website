@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import { MenuItem } from "@/types";
 import { X, Minus, Plus } from "lucide-react";
 
@@ -113,11 +114,15 @@ export function ItemCustomizationModal({
       <div className="relative z-10 w-full max-w-md bg-white rounded-t-[28px] sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in slide-in-from-bottom duration-300">
         {/* Top Header: Food image + Clean Item Name */}
         <div className="px-5 py-4 bg-white flex items-center gap-4 border-b border-gray-100">
-          <div className="w-13 h-13 rounded-xl overflow-hidden border border-gray-200 shadow-2xs shrink-0 bg-[#F5EFEB]">
-            <img
+          <div className="w-13 h-13 rounded-xl overflow-hidden border border-gray-200 shadow-2xs shrink-0 bg-[#F5EFEB] relative">
+            <Image
               src={item.image}
               alt={cleanTitle}
-              className="w-full h-full object-cover"
+              fill
+              className="object-cover"
+              sizes="52px"
+              placeholder="blur"
+              blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
             />
           </div>
           <h2 className="text-xl font-bold text-[#1F2937] tracking-tight leading-snug">

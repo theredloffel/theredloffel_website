@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { MenuItem } from "@/types";
 import { useKitchen } from "@/context/KitchenContext";
 import { Plus, Minus } from "lucide-react";
@@ -8,6 +9,9 @@ import { Plus, Minus } from "lucide-react";
 export const getBaseDishName = (name: string) => {
   return name.replace(/\s*\((Small|Large|Half|Full|Regular|Steam|Fried)\)/i, "").trim();
 };
+
+// Tiny base64 placeholder for blur effect (1x1 transparent pixel)
+const BLUR_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 interface FoodCardProps {
   item: MenuItem;
@@ -71,10 +75,14 @@ export function FoodCard({ item, onCustomize, dishVariantsMap }: FoodCardProps) 
       <div className="relative rounded-2xl sm:rounded-3xl border border-[#E2E8F0] bg-white shadow-2xs">
         {/* Food Image */}
         <div className="relative h-36 sm:h-44 md:h-48 w-full overflow-hidden rounded-t-2xl sm:rounded-t-3xl bg-[#F5EFEB]">
-          <img
+          <Image
             src={item.image}
             alt={cleanTitle}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
+            placeholder="blur"
+            blurDataURL={BLUR_DATA_URL}
             loading="lazy"
           />
 

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
+import Image from "next/image";
 import { useKitchen } from "@/context/KitchenContext";
 import { Category } from "@/types";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -203,11 +204,14 @@ export function CategoryCarousel() {
                       isSelected ? "bg-[#FFF7ED]" : "bg-[#F5EFEB] group-hover:bg-[#FAF8F5]"
                     }`}
                   >
-                    <img
+                    <Image
                       src={cat.image}
                       alt={cat.title}
-                      className="w-full h-full object-cover rounded-full group-hover:scale-110 transition-transform duration-500"
-                      loading="lazy"
+                      fill
+                      className="object-cover rounded-full group-hover:scale-110 transition-transform duration-500"
+                      sizes="96px"
+                      placeholder="blur"
+                      blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
                     />
                   </div>
 

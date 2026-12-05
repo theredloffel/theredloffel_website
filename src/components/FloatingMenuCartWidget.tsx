@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import Image from "next/image";
 import { useKitchen } from "@/context/KitchenContext";
 import { Category, MenuItem } from "@/types";
 import { ChevronRight, X, Clock, Flame, ShoppingBag, CheckCircle2, Utensils, ChefHat } from "lucide-react";
@@ -289,11 +290,13 @@ export function FloatingMenuCartWidget() {
               aria-label="View Cart"
             >
               {/* Food item thumbnail */}
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-white/70 overflow-hidden shrink-0 bg-white/30 shadow-xs">
-                <img
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-white/70 overflow-hidden shrink-0 bg-white/30 shadow-xs relative">
+                <Image
                   src={firstItemImage}
                   alt="Cart thumbnail"
-                  className="w-full h-full object-cover"
+                  fill
+                  className="object-cover"
+                  sizes="40px"
                 />
               </div>
 

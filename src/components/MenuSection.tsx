@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Image from "next/image";
 import { useKitchen } from "@/context/KitchenContext";
 import { Category, MenuItem } from "@/types";
 import { Plus, Minus, AlertCircle, Flame, Star, Check } from "lucide-react";
@@ -320,11 +321,14 @@ export function MenuSection() {
     <section id="menu" className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-6 sm:py-8">
       {/* Main Banner */}
       {!searchQuery.trim() && (
-        <div className="mb-6 sm:mb-8 rounded-2xl sm:rounded-3xl overflow-hidden">
-          <img
+        <div className="mb-6 sm:mb-8 rounded-2xl sm:rounded-3xl overflow-hidden relative aspect-[16/9] sm:aspect-[21/9]">
+          <Image
             src="/banner/mainbanner.png"
             alt="Main Banner"
-            className="w-full h-auto object-cover rounded-2xl sm:rounded-3xl"
+            fill
+            priority
+            className="object-cover rounded-2xl sm:rounded-3xl"
+            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 90vw, 80vw"
           />
         </div>
       )}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { useKitchen } from "@/context/KitchenContext";
 import {
   X,
@@ -207,10 +208,12 @@ export function CartDrawer() {
                       >
                         {/* Food icon / diet indicator */}
                         <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-[#F5EFEB]">
-                          <img
+                          <Image
                             src={item.image}
                             alt={item.name}
-                            className="w-full h-full object-cover"
+                            fill
+                            className="object-cover"
+                            sizes="48px"
                           />
                         </div>
 
