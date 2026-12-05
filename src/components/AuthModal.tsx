@@ -124,7 +124,8 @@ export function AuthModal() {
   // STEP 1: Phone submit via Firebase SMS (with fallback)
   const handlePhoneSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanPhone = phone.replace(/\D/g, "");
+    // Clean phone: remove non-digits, then take last 10 digits (handles +91, 0 prefix, etc.)
+    const cleanPhone = phone.replace(/\D/g, "").slice(-10);
     if (cleanPhone.length !== 10) {
       setPhoneError("Please enter a valid 10-digit mobile number");
       return;
