@@ -1,4 +1,81 @@
 import type { NextConfig } from "next";
+import withPWA from "next-pwa";
+
+const pwaConfig = {
+  dest: "public",
+  register: true,
+  skipWaiting: true,
+  disable: process.env.NODE_ENV === "development",
+  runtimeCaching: [
+    {
+      urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+      handler: "CacheFirst" as const,
+      options: {
+        cacheName: "google-fonts",
+        expiration: {
+          maxEntries: 4,
+          maxAgeSeconds: 365 * 24 * 60 * 60, // 1 year
+        },
+      },
+    },
+    {
+      urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+      handler: "CacheFirst" as const,
+      options: {
+        cacheName: "google-fonts-static",
+        expiration: {
+          maxEntries: 4,
+          maxAgeSeconds: 365 * 24 * 60 * 60,
+        },
+      },
+    },
+    {
+      urlPattern: /^https:\/\/maps\.googleapis\.com\/.*/i,
+      handler: "StaleWhileRevalidate" as const,
+      options: {
+        cacheName: "google-maps",
+        expiration: {
+          maxEntries: 50,
+          maxAgeSeconds: 24 * 60 * 60, // 1 day
+        },
+      },
+    },
+    {
+      urlPattern: /\/api\/.*/i,
+      handler: "NetworkFirst" as const,
+      options: {
+        cacheName: "api-cache",
+        networkTimeoutSeconds: 10,
+        expiration: {
+          maxEntries: 100,
+          maxAgeSeconds: 5 * 60, // 5 minutes
+        },
+      },
+    },
+    {
+      urlPattern: /\/foodpic\/.*/i,
+      handler: "CacheFirst" as const,
+      options: {
+        cacheName: "food-images",
+        expiration: {
+          maxEntries: 200,
+          maxAgeSeconds: 365 * 24 * 60 * 60,
+        },
+      },
+    },
+    {
+      urlPattern: /\/banner\/.*/i,
+      handler: "CacheFirst" as const,
+      options: {
+        cacheName: "banner-images",
+        expiration: {
+          maxEntries: 10,
+          maxAgeSeconds: 24 * 60 * 60,
+        },
+      },
+    },
+  ],
+};
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -55,4 +132,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Apply PWA config only in production
+export default process.env.NODE_ENV === "production" 
+  ? withPWA(pwaConfig)(nextConfig) 
+  : nextConfig;
