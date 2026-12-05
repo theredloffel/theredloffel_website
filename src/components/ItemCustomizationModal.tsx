@@ -91,7 +91,7 @@ export function ItemCustomizationModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end sm:justify-center items-center">
+    <div className="fixed inset-0 z-60 flex flex-col justify-end sm:justify-center items-center">
       {/* Dimmed backdrop */}
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-300"
