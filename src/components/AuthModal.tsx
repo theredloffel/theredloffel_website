@@ -139,17 +139,24 @@ export function AuthModal() {
     // Attempt real Google SMS OTP via Firebase
     if (typeof window !== "undefined") {
       try {
-        if ((window as any).recaptchaVerifier) {
+        // Clean up existing verifier if any
+        if (recaptchaVerifierRef.current) {
           try {
-            (window as any).recaptchaVerifier.clear();
+            recaptchaVerifierRef.current.clear();
           } catch { }
-          (window as any).recaptchaVerifier = null;
+          recaptchaVerifierRef.current = null;
+        }
+
+        // Ensure container exists
+        const container = document.getElementById("recaptcha-container");
+        if (!container) {
+          throw new Error("reCAPTCHA container not found");
         }
 
         const appVerifier = new RecaptchaVerifier(auth, "recaptcha-container", {
           size: "invisible",
         });
-        (window as any).recaptchaVerifier = appVerifier;
+        recaptchaVerifierRef.current = appVerifier;
 
         const confirmation = await signInWithPhoneNumber(
           auth,
@@ -165,10 +172,12 @@ export function AuthModal() {
       } catch (err: any) {
         console.error("Firebase SMS verification error:", err);
         setIsSendingOtp(false);
-        try {
-          (window as any).recaptchaVerifier?.clear();
-          (window as any).recaptchaVerifier = null;
-        } catch { }
+        if (recaptchaVerifierRef.current) {
+          try {
+            recaptchaVerifierRef.current.clear();
+          } catch { }
+          recaptchaVerifierRef.current = null;
+        }
 
         showToast("Could not send SMS verification code. Please check your mobile number.", "warning");
         return;
