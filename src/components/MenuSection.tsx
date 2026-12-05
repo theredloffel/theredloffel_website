@@ -8,7 +8,6 @@ import { Plus, Minus, AlertCircle, Flame, Star, Check } from "lucide-react";
 import { ItemCustomizationModal, CustomSizeOption } from "./ItemCustomizationModal";
 import { FoodCard } from "./FoodCard";
 import { NewlyLaunchedSection } from "./NewlyLaunchedSection";
-import { VirtualizedGrid } from "./VirtualizedGrid";
 
 // Simple debounce utility
 function debounce<T extends (...args: unknown[]) => void>(fn: T, ms: number): T {
@@ -476,16 +475,9 @@ export function MenuSection() {
               <p className="font-bold text-[#1C1917]">No dishes match your search</p>
             </div>
           ) : (
-            <VirtualizedGrid
-              items={deduplicateMenuForFront(menuItems.filter(filterItem))}
-              itemHeight={340}
-              columnWidth={280}
-              minColumns={2}
-              maxColumns={4}
-              overscanCount={3}
-            >
-              {(item) => renderFoodCard(item)}
-            </VirtualizedGrid>
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+              {deduplicateMenuForFront(menuItems.filter(filterItem)).map(renderFoodCard)}
+            </div>
           )}
         </div>
       ) : selectedCategory === "Under ₹99" ? (
@@ -517,18 +509,11 @@ export function MenuSection() {
               <p className="font-bold text-[#1C1917]">No items found under ₹99</p>
             </div>
           ) : (
-            <VirtualizedGrid
-              items={deduplicateMenuForFront(
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+              {deduplicateMenuForFront(
                 menuItems.filter((item) => item.price <= 99 && filterItem(item))
-              )}
-              itemHeight={340}
-              columnWidth={280}
-              minColumns={2}
-              maxColumns={4}
-              overscanCount={3}
-            >
-              {(item) => renderFoodCard(item)}
-            </VirtualizedGrid>
+              ).map(renderFoodCard)}
+            </div>
           )}
         </div>
       ) : (

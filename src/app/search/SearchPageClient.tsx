@@ -19,7 +19,6 @@ import {
   Sparkles,
   AlertCircle,
 } from "lucide-react";
-import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 
 interface MoodCard {
   id: string;
@@ -459,23 +458,16 @@ export function SearchPageClient({
               </div>
 
               {/* Grid of Popular Food Cards (matching exactly the 2-column food card design) */}
-              <VirtualizedGrid
-                items={popularItems}
-                itemHeight={340}
-                columnWidth={280}
-                minColumns={2}
-                maxColumns={4}
-                overscanCount={3}
-              >
-                {(item) => (
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                {popularItems.map((item) => (
                   <FoodCard
                     key={item.id}
                     item={item}
                     onCustomize={(itm) => setCustomizingItem(itm)}
                     dishVariantsMap={dishVariantsMap}
                   />
-                )}
-              </VirtualizedGrid>
+                ))}
+              </div>
             </section>
           </>
         ) : (
@@ -516,23 +508,16 @@ export function SearchPageClient({
                 </button>
               </div>
             ) : (
-              <VirtualizedGrid
-                items={deduplicateMenu(searchResults)}
-                itemHeight={340}
-                columnWidth={280}
-                minColumns={2}
-                maxColumns={4}
-                overscanCount={3}
-              >
-                {(item) => (
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                {deduplicateMenu(searchResults).map((item) => (
                   <FoodCard
                     key={item.id}
                     item={item}
                     onCustomize={(itm) => setCustomizingItem(itm)}
                     dishVariantsMap={dishVariantsMap}
                   />
-                )}
-              </VirtualizedGrid>
+                ))}
+              </div>
             )}
           </section>
         )}
