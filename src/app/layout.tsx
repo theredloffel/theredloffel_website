@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import { KitchenProvider } from "@/context/KitchenContext";
+import { KitchenProviders } from "@/context/Providers";
 import { NotificationToast } from "@/components/NotificationToast";
 import Script from "next/script";
 
@@ -81,10 +81,10 @@ export default function RootLayout({
             `,
           }}
         />
-        <KitchenProvider>
+        <KitchenProviders>
           {children}
           <NotificationToast />
-        </KitchenProvider>
+        </KitchenProviders>
       </body>
     </html>
   );
