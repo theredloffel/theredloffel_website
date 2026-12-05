@@ -55,6 +55,7 @@ export default function DriverPortalPage() {
   const [authError, setAuthError] = useState("");
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [activeTab, setActiveTab] = useState<"active" | "history">("active");
+  const driverRecaptchaRef = useRef<RecaptchaVerifier | null>(null);
 
   // Notification status
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | "unsupported">("default");
@@ -175,17 +176,24 @@ export default function DriverPortalPage() {
     setIsSendingOtp(true);
     if (typeof window !== "undefined") {
       try {
-        if ((window as any).driverPortalRecaptcha) {
+        // Clean up existing verifier if any
+        if (driverRecaptchaRef.current) {
           try {
-            (window as any).driverPortalRecaptcha.clear();
-          } catch {}
-          (window as any).driverPortalRecaptcha = null;
+            driverRecaptchaRef.current.clear();
+          } catch { }
+          driverRecaptchaRef.current = null;
+        }
+
+        // Ensure container exists
+        const container = document.getElementById("driver-login-recaptcha");
+        if (!container) {
+          throw new Error("reCAPTCHA container not found");
         }
 
         const appVerifier = new RecaptchaVerifier(auth, "driver-login-recaptcha", {
           size: "invisible",
         });
-        (window as any).driverPortalRecaptcha = appVerifier;
+        driverRecaptchaRef.current = appVerifier;
 
         const confirmation = await signInWithPhoneNumber(
           auth,
@@ -198,10 +206,12 @@ export default function DriverPortalPage() {
         showToast(`SMS OTP sent to +91 ${cleanEnteredPhone}`, "success");
       } catch (err: any) {
         console.error("Firebase driver login error:", err);
-        try {
-          (window as any).driverPortalRecaptcha?.clear();
-          (window as any).driverPortalRecaptcha = null;
-        } catch {}
+        if (driverRecaptchaRef.current) {
+          try {
+            driverRecaptchaRef.current.clear();
+          } catch { }
+          driverRecaptchaRef.current = null;
+        }
 
         setAuthError(err?.message || "Failed to send SMS OTP. Please check your network and try again.");
       } finally {
