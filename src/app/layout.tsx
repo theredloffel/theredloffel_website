@@ -36,6 +36,15 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head>
+        {/* Preload critical assets for LCP */}
+        <link rel="preload" as="image" href="/banner/mainbanner.png" />
+        <link rel="preload" as="image" href="/logo.jpeg" />
+        <link rel="preload" as="image" href="/icon.png" />
+        <link rel="preconnect" href="https://maps.googleapis.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      </head>
       <body
         suppressHydrationWarning
         className="min-h-screen bg-[#FAF8F5] text-[#1C1917] antialiased selection:bg-[#FED7AA] selection:text-[#9A3412] font-sans"
