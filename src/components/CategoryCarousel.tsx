@@ -200,7 +200,7 @@ export function CategoryCarousel() {
                   }`}
                 >
                   <div
-                    className={`w-full h-full rounded-full overflow-hidden transition-transform duration-300 ${
+                    className={`relative w-full h-full rounded-full overflow-hidden transition-transform duration-300 ${
                       isSelected ? "bg-[#FFF7ED]" : "bg-[#F5EFEB] group-hover:bg-[#FAF8F5]"
                     }`}
                   >

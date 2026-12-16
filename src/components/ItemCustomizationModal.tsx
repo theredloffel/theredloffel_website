@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { MenuItem } from "@/types";
 import { X, Minus, Plus } from "lucide-react";
@@ -61,7 +62,7 @@ export function ItemCustomizationModal({
     }
   }, [isOpen, item, sizeOptions]);
 
-  if (!isOpen || !item) return null;
+  if (!isOpen || !item || typeof document === "undefined") return null;
 
   const currentSizeObj =
     sizeOptions.find((s) => s.id === selectedSize) || sizeOptions[0];
@@ -90,8 +91,11 @@ export function ItemCustomizationModal({
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-60 flex flex-col justify-end sm:justify-center items-center">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[65] flex flex-col justify-end sm:justify-center items-center"
+      style={{ zIndex: 65 }}
+    >
       {/* Dimmed backdrop */}
       <div
         className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-300"
@@ -221,6 +225,7 @@ export function ItemCustomizationModal({
           <div className="w-32 h-1 bg-gray-400/80 rounded-full mx-auto" />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
