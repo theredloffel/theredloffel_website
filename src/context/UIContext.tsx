@@ -21,7 +21,7 @@ interface UIContextType {
   selectedTrackingOrderId: string | null;
   setSelectedTrackingOrderId: (id: string | null) => void;
   activeOrderId: string | null;
-  setActiveOrderId: (id: string | null) => void;
+  setActiveOrderId: React.Dispatch<React.SetStateAction<string | null>>;
   isLocationModalOpen: boolean;
   setIsLocationModalOpen: (open: boolean) => void;
   isMapPickerOpen: boolean;
@@ -52,6 +52,22 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isVegOnly, setIsVegOnly] = useState(false);
+
+  // Restore activeOrderId from localStorage on mount if user is logged in
+  useEffect(() => {
+    try {
+      const savedUser = localStorage.getItem("lebistro_user");
+      if (savedUser) {
+        const parsed = JSON.parse(savedUser);
+        if (parsed?.isLoggedIn && parsed?.phone) {
+          const storedActiveOrderId = localStorage.getItem("lebistro_active_order_id");
+          if (storedActiveOrderId) {
+            setActiveOrderId(storedActiveOrderId);
+          }
+        }
+      }
+    } catch {}
+  }, []);
 
   const openMapPicker = (callback?: (loc: { label: string; address: string; detail?: string; house?: string; street?: string; landmark?: string; lat?: number; lng?: number; accuracy?: number }) => void) => {
     setMapPickerCallback(() => callback || null);

@@ -1,12 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { Order, OrderStatus, Rider, OrderAddress } from "@/types";
 import { INITIAL_ORDERS } from "@/data/mockData";
 import { orderService, settingsService } from "@backend";
 import { sendBrowserNotification } from "@/lib/pushNotifications";
 import { useCart } from "./CartContext";
-import { UserRefContext } from "./CartContext";
+import { useUser } from "./UserContext";
+import { useUI } from "./UIContext";
 
 interface OrderContextType {
   orders: Order[];
@@ -32,19 +33,141 @@ export const OrdersRefContext = createContext<OrdersRefValue>({ current: [] });
 
 export function OrderProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS);
-  const { cart, cartSubtotal, packagingCharge, deliveryFee, grandTotal, deliveryType, cookingNotes, appliedCoupon, clearCart } = useCart();
-  const userRef = React.useContext(UserRefContext);
-  const user = userRef.current?.user;
+  const { cart, cartSubtotal, packagingCharge, deliveryFee, grandTotal, deliveryType, cookingNotes, setCookingNotes, removeAppliedCoupon, clearCart } = useCart();
+  const { user } = useUser();
+  const {
+    activeOrderId,
+    isOrderHistoryOpen,
+    setActiveOrderId,
+    setSelectedTrackingOrderId,
+    setIsCheckoutOpen,
+    setIsCartOpen,
+    setIsOrderHistoryOpen,
+    showToast,
+  } = useUI();
 
-  // Load orders from localStorage on mount
+  const userPhoneRef = useRef(user?.phone || "");
   useEffect(() => {
+    userPhoneRef.current = user?.phone || "";
+  }, [user?.phone]);
+
+  const showToastRef = useRef(showToast);
+  useEffect(() => {
+    showToastRef.current = showToast;
+  }, [showToast]);
+
+  const setActiveOrderIdRef = useRef(setActiveOrderId);
+  useEffect(() => {
+    setActiveOrderIdRef.current = setActiveOrderId;
+  }, [setActiveOrderId]);
+
+  const ordersRef = React.useContext(OrdersRefContext);
+
+  const handleOrderStatusTransition = useCallback((prevOrder: Order | undefined, updatedOrder: Order) => {
+    if (prevOrder && prevOrder.status !== updatedOrder.status) {
+      const userPhoneClean = (userPhoneRef.current || "").replace(/\D/g, "");
+      const orderPhoneClean = (updatedOrder.customerPhone || "").replace(/\D/g, "");
+      if (userPhoneClean && orderPhoneClean && (userPhoneClean.endsWith(orderPhoneClean) || orderPhoneClean.endsWith(userPhoneClean))) {
+        if (updatedOrder.status === "Order Accepted" || updatedOrder.status === "Preparing") {
+          showToastRef.current(`Your order #${updatedOrder.id} is confirmed and preparing! 🍳`, "success");
+          sendBrowserNotification(`🍳 Order #${updatedOrder.id} Confirmed!`, {
+            body: "Your order is confirmed and hot dishes are being prepared in the kitchen.",
+          });
+        } else if (updatedOrder.status === "Rejected") {
+          showToastRef.current(
+            `Your order #${updatedOrder.id} is rejected due to: ${updatedOrder.rejectionReason || "out of stock"}`,
+            "warning"
+          );
+          sendBrowserNotification(`❌ Order #${updatedOrder.id} Rejected`, {
+            body: `Order rejected due to: ${updatedOrder.rejectionReason || "out of stock"}`,
+          });
+        } else if (updatedOrder.status === "In the Road" || updatedOrder.status === "Out for Delivery") {
+          showToastRef.current(
+            `Your order is out for delivery - Order ID: #${updatedOrder.id} - Amount: ₹${updatedOrder.total}`,
+            "info"
+          );
+          sendBrowserNotification(`🛵 Order #${updatedOrder.id} Out for Delivery!`, {
+            body: `Your order is out for delivery - Amount: ₹${updatedOrder.total}`,
+          });
+        }
+      }
+    }
+    if (updatedOrder.status === "Delivered" || updatedOrder.status === "Rejected") {
+      setActiveOrderIdRef.current((prevId) => {
+        if (prevId === updatedOrder.id) {
+          try {
+            localStorage.removeItem("lebistro_active_order_id");
+          } catch {}
+          return null;
+        }
+        return prevId;
+      });
+    }
+  }, []);
+
+  const refreshOrders = useCallback(async () => {
+    const { orders: remoteOrders, error } = await orderService.fetchOrders();
+    if (error) return;
+    const prevById = new Map(ordersRef.current.map((o) => [o.id, o]));
+    remoteOrders.forEach((remoteOrder) => {
+      handleOrderStatusTransition(prevById.get(remoteOrder.id), remoteOrder);
+    });
+    setOrders((prev) => {
+      const remoteIds = new Set(remoteOrders.map((o) => o.id));
+      const now = Date.now();
+      const pendingLocal = prev.filter(
+        (o) => !remoteIds.has(o.id) && o.createdTimestamp && now - o.createdTimestamp < 15000
+      );
+      return pendingLocal.length > 0 ? [...pendingLocal, ...remoteOrders] : remoteOrders;
+    });
+  }, [ordersRef, handleOrderStatusTransition]);
+
+  // Load orders from localStorage & backend on mount
+  useEffect(() => {
+    let isMounted = true;
     const savedOrders = localStorage.getItem("lebistro_orders");
     if (savedOrders) {
       try {
         setOrders(JSON.parse(savedOrders));
       } catch {}
     }
-  }, []);
+
+    const loadOrders = async () => {
+      if (!isMounted) return;
+      await refreshOrders();
+    };
+    loadOrders();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [refreshOrders]);
+
+  // Refresh orders when order modal opens, on window focus, and periodically while tracking an active order
+  useEffect(() => {
+    if (isOrderHistoryOpen) {
+      refreshOrders();
+    }
+
+    const handleFocus = () => {
+      if (activeOrderId || isOrderHistoryOpen) {
+        refreshOrders();
+      }
+    };
+    window.addEventListener("focus", handleFocus);
+
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+    if (activeOrderId || isOrderHistoryOpen) {
+      intervalId = setInterval(() => {
+        refreshOrders();
+      }, 5000);
+    }
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [activeOrderId, isOrderHistoryOpen, refreshOrders]);
 
   // Save orders to localStorage
   useEffect(() => {
@@ -53,14 +176,12 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [orders]);
 
-  const ordersRef = React.useContext(OrdersRefContext);
-  
   // Update ordersRef when orders change
   React.useEffect(() => {
     ordersRef.current = orders;
   }, [orders, ordersRef]);
 
-  // Real-time subscriptions
+  // Real-time subscriptions (created once on mount so channel is never torn down/lost)
   useEffect(() => {
     let isMounted = true;
     const unsubOrders = orderService.subscribeToOrders({
@@ -73,22 +194,13 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       },
       onUpdate: (updatedOrder) => {
         if (!isMounted) return;
+        const prevOrder = ordersRef.current.find((o) => o.id === updatedOrder.id);
+        handleOrderStatusTransition(prevOrder, updatedOrder);
         setOrders((prev) => {
-          const prevOrder = prev.find((o) => o.id === updatedOrder.id);
-          if (prevOrder && prevOrder.status !== updatedOrder.status) {
-            const userPhoneClean = (user?.phone || "").replace(/\D/g, "");
-            const orderPhoneClean = (updatedOrder.customerPhone || "").replace(/\D/g, "");
-            if (userPhoneClean && orderPhoneClean && userPhoneClean === orderPhoneClean) {
-              if (updatedOrder.status === "Order Accepted" || updatedOrder.status === "Preparing") {
-                // Toast will be shown via UI context
-              } else if (updatedOrder.status === "Rejected") {
-                // Toast will be shown via UI context
-              } else if (updatedOrder.status === "In the Road" || updatedOrder.status === "Out for Delivery") {
-                // Toast will be shown via UI context
-              }
-            }
-          }
-          return prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o));
+          const exists = prev.some((o) => o.id === updatedOrder.id);
+          return exists
+            ? prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o))
+            : [updatedOrder, ...prev];
         });
       },
       onDelete: (deletedId) => {
@@ -100,7 +212,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       isMounted = false;
       unsubOrders();
     };
-  }, [user?.phone]);
+  }, [ordersRef, handleOrderStatusTransition]);
 
   const userOrders = useMemo(() => {
     if (!user?.isLoggedIn || !user?.phone) {
@@ -163,7 +275,17 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     setOrders((prev) => [newOrder, ...prev]);
     orderService.createOrder(newOrder);
     clearCart();
-    // cookingNotes and appliedCoupon cleared via cart context
+    setCookingNotes("");
+    removeAppliedCoupon();
+    setActiveOrderId(newOrderId);
+    try {
+      localStorage.setItem("lebistro_active_order_id", newOrderId);
+    } catch {}
+    setSelectedTrackingOrderId(newOrderId);
+    setIsCheckoutOpen(false);
+    setIsCartOpen(false);
+    setIsOrderHistoryOpen(false);
+    showToast(`Order #${newOrderId} placed successfully!`, "success");
 
     return newOrder;
   };
@@ -207,7 +329,15 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
 
     orderService.updateOrderStatus(orderId, newStatus, rejectionReason);
     if (newStatus === "Delivered" || newStatus === "Rejected") {
-      // activeOrderId cleared via UI context
+      setActiveOrderId((prevId) => {
+        if (prevId === orderId) {
+          try {
+            localStorage.removeItem("lebistro_active_order_id");
+          } catch {}
+          return null;
+        }
+        return prevId;
+      });
     }
 
     if (targetOrder) {

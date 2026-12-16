@@ -12,19 +12,19 @@ import { UserRefContext } from "./CartContext";
 export function KitchenProviders({ children }: { children: React.ReactNode }) {
   return (
     <MenuProvider>
-      <UserRefContext.Provider value={{ current: { user: null } }}>
-        <CartProvider>
-          <UserProvider>
-            <OrderProvider>
-              <UIProvider>
+      <UIProvider>
+        <UserRefContext.Provider value={{ current: { user: null } }}>
+          <CartProvider>
+            <UserProvider>
+              <OrderProvider>
                 <AdminProvider>
                   {children}
                 </AdminProvider>
-              </UIProvider>
-            </OrderProvider>
-          </UserProvider>
-        </CartProvider>
-      </UserRefContext.Provider>
+              </OrderProvider>
+            </UserProvider>
+          </CartProvider>
+        </UserRefContext.Provider>
+      </UIProvider>
     </MenuProvider>
   );
 }

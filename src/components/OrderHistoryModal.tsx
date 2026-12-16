@@ -126,8 +126,8 @@ export function OrderHistoryModal() {
               <h2 className="font-serif text-2xl font-bold text-[#1C1917]">
                 {singleOrder
                   ? singleOrder.status === "Rejected"
-                    ? `Order Rejected • #${singleOrder.id}`
-                    : `Live Order Status • #${singleOrder.id}`
+                    ? `Order Rejected • ${singleOrder.id.replace(/^#?ORD-/i, "")}`
+                    : singleOrder.id.replace(/^#?ORD-/i, "")
                   : "Order History"}
               </h2>
               <p className="text-xs text-[#78716C]">
@@ -214,39 +214,54 @@ export function OrderHistoryModal() {
                   className="bg-white rounded-3xl border border-[#E7E0D8] p-6 shadow-xs space-y-6"
                 >
                   {/* Top Bar: Order ID, Type, Total, WhatsApp Badge */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#F5EFEB]">
+                  <div className={`flex ${singleOrder ? "flex-row items-center" : "flex-col sm:flex-row sm:items-center"} justify-between gap-3 pb-4 border-b border-[#F5EFEB]`}>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-serif text-xl font-bold text-[#1C1917]">
-                          #{order.id}
-                        </span>
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                          order.status === "Rejected"
-                            ? "bg-rose-100 text-rose-700 border border-rose-200"
-                            : "bg-[#FED7AA]/60 text-[#9A3412]"
-                        }`}>
-                          {order.status === "Rejected"
-                            ? `Rejected: ${order.rejectionReason || "out of stock"}`
-                            : order.orderType}
-                        </span>
-                        <span className="text-xs text-[#78716C]">
-                          • Placed {order.createdAt}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#78716C] mt-0.5">
-                        {order.customerName} ({order.customerPhone})
-                      </p>
+                      {!singleOrder && (
+                        <div className="flex items-center gap-2">
+                          <span className="font-serif text-xl font-bold text-[#1C1917]">
+                            #{order.id}
+                          </span>
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                            order.status === "Rejected"
+                              ? "bg-rose-100 text-rose-700 border border-rose-200"
+                              : "bg-[#FED7AA]/60 text-[#9A3412]"
+                          }`}>
+                            {order.status === "Rejected"
+                              ? `Rejected: ${order.rejectionReason || "out of stock"}`
+                              : order.orderType}
+                          </span>
+                          <span className="text-xs text-[#78716C]">
+                            • Placed {order.createdAt}
+                          </span>
+                        </div>
+                      )}
+                      {singleOrder ? (
+                        <div>
+                          <p className="text-xs font-semibold text-[#1C1917]">
+                            {order.customerName}
+                          </p>
+                          <p className="text-xs text-[#78716C] mt-0.5">
+                            {order.customerPhone}
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-[#78716C] mt-0.5">
+                          {order.customerName} ({order.customerPhone})
+                        </p>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                       {/* Live notification status badge */}
-                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-50 border border-orange-200 text-[#C2410C] text-xs font-medium">
-                        <Bell className="w-3.5 h-3.5 text-[#C2410C]" />
-                        <span>Alerts on {order.customerPhone}</span>
-                        <span className="text-[10px] uppercase font-bold text-[#C2410C] bg-orange-200/60 px-1.5 py-0.2 rounded-sm ml-1">
-                          {order.whatsAppNotificationStatus}
-                        </span>
-                      </div>
+                      {!singleOrder && (
+                        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-50 border border-orange-200 text-[#C2410C] text-xs font-medium">
+                          <Bell className="w-3.5 h-3.5 text-[#C2410C]" />
+                          <span>Alerts on {order.customerPhone}</span>
+                          <span className="text-[10px] uppercase font-bold text-[#C2410C] bg-orange-200/60 px-1.5 py-0.2 rounded-sm ml-1">
+                            {order.whatsAppNotificationStatus}
+                          </span>
+                        </div>
+                      )}
 
                       <div className="text-right">
                         <span className="text-xs text-[#78716C] block">Total</span>
