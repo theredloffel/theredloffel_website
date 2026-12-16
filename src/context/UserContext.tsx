@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { UserProfile, OrderAddress, SavedLocation, Order } from "@/types";
 import { OrdersRefContext } from "./OrderContext";
 import { UserRefContext } from "./CartContext";
+import { useUI } from "./UIContext";
 
 interface UserContextType {
   user: UserProfile;
@@ -38,6 +39,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   });
   const userRef = React.useContext(UserRefContext);
   const ordersRef = React.useContext(OrdersRefContext);
+  const { setActiveOrderId, setSelectedTrackingOrderId } = useUI();
   const [savedLocations, setSavedLocations] = useState<SavedLocation[]>([]);
   const [locationLabel, setLocationLabel] = useState("");
   const [locationAddress, setLocationAddress] = useState("");
@@ -190,10 +192,12 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (userActive) {
+      setActiveOrderId(userActive.id);
       try {
         localStorage.setItem("lebistro_active_order_id", userActive.id);
       } catch {}
     } else {
+      setActiveOrderId(null);
       try {
         localStorage.removeItem("lebistro_active_order_id");
       } catch {}
@@ -218,6 +222,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     });
 
     // Cart cleared via CartProvider
+    setActiveOrderId(null);
+    setSelectedTrackingOrderId(null);
 
     try {
       localStorage.removeItem("lebistro_user");

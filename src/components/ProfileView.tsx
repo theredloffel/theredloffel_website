@@ -491,12 +491,24 @@ export function ProfileView() {
                     <div className="p-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
-                            <Check className="w-4 h-4 stroke-[3]" />
+                          <div
+                            className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                              order.status === "Rejected"
+                                ? "bg-rose-100 text-rose-600"
+                                : "bg-emerald-100 text-emerald-600"
+                            }`}
+                          >
+                            {order.status === "Rejected" ? (
+                              <X className="w-4 h-4 stroke-[3]" />
+                            ) : (
+                              <Check className="w-4 h-4 stroke-[3]" />
+                            )}
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
-                              <h4 className="font-bold text-base text-[#1C1917]">Order Delivered</h4>
+                              <h4 className="font-bold text-base text-[#1C1917]">
+                                {order.status === "Delivered" ? "Order Delivered" : order.status}
+                              </h4>
                               <span className="text-[10px] font-bold text-[#C2410C] bg-[#FED7AA]/50 px-2 py-0.5 rounded-full">
                                 #{order.id}
                               </span>
@@ -504,6 +516,11 @@ export function ProfileView() {
                             <p className="text-xs text-[#78716C]">
                               ₹{order.total} • {order.createdAt}
                             </p>
+                            {order.status === "Rejected" && (
+                              <p className="text-xs text-rose-600 mt-0.5">
+                                Rejected due to: {order.rejectionReason || "out of stock"}
+                              </p>
+                            )}
                           </div>
                         </div>
                         <ChevronRight className="w-5 h-5 text-[#A8A29E]" />
