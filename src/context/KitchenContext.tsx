@@ -68,6 +68,7 @@ export function useKitchen() {
     assignRider: orders.assignRider,
     sendRiderWhatsApp: orders.sendRiderWhatsApp,
     retryWhatsApp: orders.retryWhatsApp,
+    refreshOrders: orders.refreshOrders,
 
     // Riders
     riders: admin.riders,
