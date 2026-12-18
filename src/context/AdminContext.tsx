@@ -1,10 +1,11 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { Rider, Coupon } from "@/types";
-import { RIDERS, INITIAL_COUPONS } from "@/data/mockData";
-import { settingsService, couponService } from "@backend";
+import { RIDERS } from "@/data/mockData";
+import { settingsService } from "@backend";
 import { useUI } from "./UIContext";
+import { useCart } from "./CartContext";
 
 interface AdminContextType {
   riders: Rider[];
@@ -23,48 +24,57 @@ const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
 export function AdminProvider({ children }: { children: React.ReactNode }) {
   const { showToast } = useUI();
-  
-  const [riders, setRiders] = useState<Rider[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("lebistro_riders");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) return parsed;
-        }
-      } catch {}
-    }
-    return RIDERS;
-  });
+  const { settingsRevision } = useCart();
 
+  const [riders, setRiders] = useState<Rider[]>(RIDERS);
   const [isStoreOpen, setIsStoreOpen] = useState(true);
   const [adminOrderSearch, setAdminOrderSearch] = useState("");
 
-  useEffect(() => {
-    try {
-      localStorage.setItem("lebistro_riders", JSON.stringify(riders));
-    } catch {}
-  }, [riders]);
-
-  // Load store status on mount
-  useEffect(() => {
-    const storedStoreOpen = localStorage.getItem("lebistro_store_open");
-    if (storedStoreOpen !== null) setIsStoreOpen(storedStoreOpen === "true");
+  const syncAdminSettingsFromBackend = useCallback(async () => {
+    const { isStoreOpen: remoteStoreOpen, deliveryRiders: remoteRiders, error } =
+      await settingsService.fetchSettings();
+    if (error) return;
+    if (remoteStoreOpen !== undefined) {
+      setIsStoreOpen(remoteStoreOpen);
+    }
+    if (remoteRiders !== undefined) {
+      setRiders(remoteRiders);
+    }
   }, []);
 
+  // Clear legacy localStorage keys on mount & fetch live store status/riders from Supabase
+  useEffect(() => {
+    try {
+      localStorage.removeItem("lebistro_riders");
+      localStorage.removeItem("lebistro_store_open");
+    } catch {}
+
+    syncAdminSettingsFromBackend();
+
+    const handleFocus = () => {
+      syncAdminSettingsFromBackend();
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
+  }, [syncAdminSettingsFromBackend]);
+
+  // Re-fetch immediately when Supabase Realtime notifies settings changed
+  useEffect(() => {
+    if (settingsRevision > 0) {
+      syncAdminSettingsFromBackend();
+    }
+  }, [settingsRevision, syncAdminSettingsFromBackend]);
+
   const toggleStoreOpen = () => {
-    setIsStoreOpen((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("lebistro_store_open", String(next));
-      } catch {}
-      settingsService.updateStoreOpen(next);
-      showToast(
-        next ? "Store is now OPEN for online orders!" : "Store is now CLOSED. Orders paused.",
-        next ? "success" : "warning"
-      );
-      return next;
+    const next = !isStoreOpen;
+    setIsStoreOpen(next);
+    settingsService.updateStoreOpen(next).then(({ error }) => {
+      if (error) syncAdminSettingsFromBackend();
     });
+    showToast(
+      next ? "Store is now OPEN for online orders!" : "Store is now CLOSED. Orders paused.",
+      next ? "success" : "warning"
+    );
   };
 
   const addRider = (newRider: { name: string; phone: string; vehicle?: string }): Rider => {
@@ -82,16 +92,13 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       activeOrders: 0,
     };
 
-    setRiders((prev) => {
-      const filtered = prev.filter(
-        (r) => r.phone.replace(/\D/g, "").slice(-10) !== last10
-      );
-      const updated = [...filtered, rider];
-      try {
-        localStorage.setItem("lebistro_riders", JSON.stringify(updated));
-      } catch {}
-      settingsService.updateRiders(updated);
-      return updated;
+    const filtered = riders.filter(
+      (r) => r.phone.replace(/\D/g, "").slice(-10) !== last10
+    );
+    const updated = [...filtered, rider];
+    setRiders(updated);
+    settingsService.updateRiders(updated).then(({ error }) => {
+      if (error) syncAdminSettingsFromBackend();
     });
 
     showToast(`Driver ${rider.name} verified & added to fleet!`, "success");
@@ -99,13 +106,10 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeRider = (riderId: string) => {
-    setRiders((prev) => {
-      const updated = prev.filter((r) => r.id !== riderId);
-      try {
-        localStorage.setItem("lebistro_riders", JSON.stringify(updated));
-      } catch {}
-      settingsService.updateRiders(updated);
-      return updated;
+    const updated = riders.filter((r) => r.id !== riderId);
+    setRiders(updated);
+    settingsService.updateRiders(updated).then(({ error }) => {
+      if (error) syncAdminSettingsFromBackend();
     });
     showToast("Driver removed from fleet", "info");
   };
