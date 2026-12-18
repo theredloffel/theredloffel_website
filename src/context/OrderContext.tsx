@@ -23,6 +23,7 @@ interface OrderContextType {
   assignRider: (orderId: string, riderId: string, silent?: boolean) => void;
   sendRiderWhatsApp: (orderId: string) => void;
   retryWhatsApp: (orderId: string) => void;
+  refreshOrders: () => Promise<void>;
 }
 
 const OrderContext = createContext<OrderContextType | undefined>(undefined);
@@ -405,6 +406,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
           assignRider,
           sendRiderWhatsApp,
           retryWhatsApp,
+          refreshOrders,
         }}
       >
         {children}

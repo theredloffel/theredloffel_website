@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { KpiCards } from "@/components/admin/KpiCards";
 import { LiveOrdersBoard } from "@/components/admin/LiveOrdersBoard";
@@ -9,6 +9,12 @@ import { AdminLogin } from "@/components/admin/AdminLogin";
 import { AddDriverModal } from "@/components/admin/AddDriverModal";
 import { useKitchen } from "@/context/KitchenContext";
 import { Flame, Bike, Plus, Phone, Trash2 } from "lucide-react";
+import {
+  sendBrowserNotification,
+  requestNotificationPermission,
+  getNotificationPermission,
+  unlockAudio,
+} from "@/lib/pushNotifications";
 
 export function AdminDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -17,7 +23,11 @@ export function AdminDashboard() {
   const [activeAdminView, setActiveAdminView] = useState<"orders" | "fleet">("orders");
   const [isAddDriverModalOpen, setIsAddDriverModalOpen] = useState(false);
 
-  const { riders, orders, removeRider } = useKitchen();
+  const { riders, orders, removeRider, refreshOrders, showToast } = useKitchen();
+
+  const authTimeRef = useRef<number>(0);
+  const seenOrderIdsRef = useRef<Set<string>>(new Set());
+  const isInitialSeedDoneRef = useRef<boolean>(false);
 
   useEffect(() => {
     try {
@@ -29,6 +39,69 @@ export function AdminDashboard() {
       setIsLoaded(true);
     }
   }, []);
+
+  // Unlock browser audio & request notification permission on interaction when admin is active
+  useEffect(() => {
+    if (!isAuthenticated) {
+      isInitialSeedDoneRef.current = false;
+      seenOrderIdsRef.current.clear();
+      return;
+    }
+
+    authTimeRef.current = Date.now();
+    orders.forEach((o) => seenOrderIdsRef.current.add(o.id));
+    isInitialSeedDoneRef.current = true;
+
+    const handleInteraction = () => {
+      unlockAudio();
+      if (getNotificationPermission() === "default") {
+        requestNotificationPermission();
+      }
+    };
+
+    window.addEventListener("pointerdown", handleInteraction, { passive: true });
+    window.addEventListener("keydown", handleInteraction, { passive: true });
+
+    // Poll backend periodically as a fallback if WebSocket drops
+    refreshOrders();
+    const intervalId = setInterval(() => {
+      refreshOrders();
+    }, 5000);
+    const handleFocus = () => refreshOrders();
+    window.addEventListener("focus", handleFocus);
+
+    return () => {
+      window.removeEventListener("pointerdown", handleInteraction);
+      window.removeEventListener("keydown", handleInteraction);
+      window.removeEventListener("focus", handleFocus);
+      clearInterval(intervalId);
+    };
+  }, [isAuthenticated, refreshOrders]);
+
+  // Play sound & push notification whenever a new incoming order arrives
+  useEffect(() => {
+    if (!isAuthenticated || !isInitialSeedDoneRef.current) return;
+
+    const newIncomingOrders = orders.filter((o) => {
+      if (seenOrderIdsRef.current.has(o.id)) return false;
+      seenOrderIdsRef.current.add(o.id);
+      const isIncoming = o.status === "Order Received" || o.status === "Pending";
+      const isRecent = (o.createdTimestamp || 0) >= authTimeRef.current - 30000;
+      return isIncoming && isRecent;
+    });
+
+    if (newIncomingOrders.length > 0) {
+      const latest = newIncomingOrders[0];
+      sendBrowserNotification(`🔔 New Order #${latest.id}!`, {
+        body: `${latest.customerName} • ₹${latest.total} (${latest.orderType})`,
+        tag: `new-order-${latest.id}`,
+      });
+      showToast(
+        `🔔 New Order #${latest.id} from ${latest.customerName} (₹${latest.total})!`,
+        "info"
+      );
+    }
+  }, [orders, isAuthenticated, showToast]);
 
   if (!isLoaded) {
     return (
