@@ -123,15 +123,12 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     });
   }, [ordersRef, handleOrderStatusTransition]);
 
-  // Load orders from localStorage & backend on mount
+  // Clear legacy orders localStorage cache & fetch live orders from Supabase on mount
   useEffect(() => {
     let isMounted = true;
-    const savedOrders = localStorage.getItem("lebistro_orders");
-    if (savedOrders) {
-      try {
-        setOrders(JSON.parse(savedOrders));
-      } catch {}
-    }
+    try {
+      localStorage.removeItem("lebistro_orders");
+    } catch {}
 
     const loadOrders = async () => {
       if (!isMounted) return;
@@ -169,13 +166,6 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       if (intervalId) clearInterval(intervalId);
     };
   }, [activeOrderId, isOrderHistoryOpen, refreshOrders]);
-
-  // Save orders to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem("lebistro_orders", JSON.stringify(orders));
-    } catch {}
-  }, [orders]);
 
   // Update ordersRef when orders change
   React.useEffect(() => {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { MenuItem, Category } from "@/types";
 import { INITIAL_MENU_ITEMS } from "@/data/mockData";
 import { menuService } from "@backend";
@@ -20,44 +20,45 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>(INITIAL_MENU_ITEMS);
   const [selectedCategory, setSelectedCategory] = useState<Category>("All");
 
-  // Load menu from localStorage on mount
-  useEffect(() => {
-    const savedMenu = localStorage.getItem("lebistro_menu");
-    if (savedMenu && !savedMenu.includes("unsplash.com")) {
-      try {
-        const parsed: MenuItem[] = JSON.parse(savedMenu);
-        const existingIds = new Set(parsed.map((p) => p.id));
-        const missing = INITIAL_MENU_ITEMS.filter((i) => !existingIds.has(i.id));
-        setMenuItems(missing.length > 0 ? [...parsed, ...missing] : parsed);
-      } catch {
-        setMenuItems(INITIAL_MENU_ITEMS);
-      }
-    } else if (savedMenu) {
-      localStorage.removeItem("lebistro_menu");
-    }
+  const syncMenuFromBackend = useCallback(async () => {
+    const { items: remoteMenu, error } = await menuService.fetchMenuItems();
+    if (error || remoteMenu.length === 0) return;
+    const existingIds = new Set(remoteMenu.map((p) => p.id));
+    const missing = INITIAL_MENU_ITEMS.filter((i) => !existingIds.has(i.id));
+    setMenuItems(missing.length > 0 ? [...remoteMenu, ...missing] : remoteMenu);
   }, []);
 
-  // Save menu to localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem("lebistro_menu", JSON.stringify(menuItems));
-    } catch {}
-  }, [menuItems]);
-
-  // Real-time subscription
+  // Fetch live menu prices & availability from Supabase on mount, realtime updates, and window focus
   useEffect(() => {
     let isMounted = true;
+
+    try {
+      localStorage.removeItem("lebistro_menu");
+    } catch {}
+
+    const loadInitial = async () => {
+      if (!isMounted) return;
+      await syncMenuFromBackend();
+    };
+    loadInitial();
+
     const unsubMenu = menuService.subscribeToMenu({
-      onChange: async () => {
-        const { items } = await menuService.fetchMenuItems();
-        if (isMounted && items.length > 0) setMenuItems(items);
+      onChange: () => {
+        if (isMounted) syncMenuFromBackend();
       },
     });
+
+    const handleFocus = () => {
+      if (isMounted) syncMenuFromBackend();
+    };
+    window.addEventListener("focus", handleFocus);
+
     return () => {
       isMounted = false;
       unsubMenu();
+      window.removeEventListener("focus", handleFocus);
     };
-  }, []);
+  }, [syncMenuFromBackend]);
 
   const toggleAvailability = (itemId: string) => {
     setMenuItems((prev) => {
@@ -73,18 +74,15 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       });
 
       matchingItems.forEach((mItem) => {
-        menuService.toggleAvailability(mItem.id, updatedState);
+        menuService.toggleAvailability(mItem.id, updatedState).then(({ error }) => {
+          if (error) syncMenuFromBackend();
+        });
       });
 
       const matchingIds = matchingItems.map((m) => m.id);
-      const updated = prev.map((item) =>
+      return prev.map((item) =>
         matchingIds.includes(item.id) ? { ...item, isAvailable: updatedState } : item
       );
-
-      try {
-        localStorage.setItem("lebistro_menu", JSON.stringify(updated));
-      } catch {}
-      return updated;
     });
   };
 
@@ -92,7 +90,9 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     setMenuItems((prev) =>
       prev.map((item) => (item.id === itemId ? { ...item, price: newPrice } : item))
     );
-    menuService.updateItemPrice(itemId, newPrice);
+    menuService.updateItemPrice(itemId, newPrice).then(({ error }) => {
+      if (error) syncMenuFromBackend();
+    });
   };
 
   const updateItemDetails = (updatedItem: MenuItem) => {
@@ -121,25 +121,21 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
               preparationTime: updatedItem.preparationTime,
               price: item.id === updatedItem.id ? updatedItem.price : item.price,
             };
-            menuService.updateItemDetails(syncedItem);
+            menuService.updateItemDetails(syncedItem).then(({ error }) => {
+              if (error) syncMenuFromBackend();
+            });
             return syncedItem;
           }
           return item;
         });
 
-        try {
-          localStorage.setItem("lebistro_menu", JSON.stringify(updated));
-        } catch {}
-
         return updated;
       }
 
-      menuService.updateItemDetails(updatedItem);
-      const updated = prev.map((item) => (item.id === updatedItem.id ? updatedItem : item));
-      try {
-        localStorage.setItem("lebistro_menu", JSON.stringify(updated));
-      } catch {}
-      return updated;
+      menuService.updateItemDetails(updatedItem).then(({ error }) => {
+        if (error) syncMenuFromBackend();
+      });
+      return prev.map((item) => (item.id === updatedItem.id ? updatedItem : item));
     });
   };
 

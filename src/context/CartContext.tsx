@@ -5,6 +5,7 @@ import { MenuItem, CartItem, Coupon } from "@/types";
 import { DEFAULT_DELIVERY_CHARGE, DEFAULT_FREE_DELIVERY_THRESHOLD } from "@/data/mockData";
 import { couponService, settingsService } from "@backend";
 import { useUI } from "./UIContext";
+import { useMenu } from "./MenuContext";
 
 interface CartContextType {
   cart: CartItem[];
@@ -34,6 +35,7 @@ interface CartContextType {
   applyCoupon: (couponCode: string) => { success: boolean; message: string };
   removeAppliedCoupon: () => void;
   couponDiscount: number;
+  settingsRevision: number;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -46,30 +48,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const userRef = React.useContext(UserRefContext);
   const user = userRef.current?.user;
   const { isCartOpen, isCheckoutOpen } = useUI();
+  const { menuItems } = useMenu();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [deliveryType, setDeliveryType] = useState<"Delivery" | "Pickup">("Delivery");
   const [cookingNotes, setCookingNotes] = useState<string>("");
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
 
-  const [baseDeliveryCharge, setBaseDeliveryCharge] = useState<number>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("lebistro_delivery_charge");
-      if (saved) return Number(saved);
-    }
-    return DEFAULT_DELIVERY_CHARGE;
-  });
+  const [baseDeliveryCharge, setBaseDeliveryCharge] = useState<number>(DEFAULT_DELIVERY_CHARGE);
 
-  const [freeDeliveryThreshold, setFreeDeliveryThreshold] = useState<number>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem("lebistro_free_delivery_threshold");
-        if (stored) return Number(stored) || DEFAULT_FREE_DELIVERY_THRESHOLD;
-      } catch {}
-    }
-    return DEFAULT_FREE_DELIVERY_THRESHOLD;
-  });
+  const [freeDeliveryThreshold, setFreeDeliveryThreshold] = useState<number>(DEFAULT_FREE_DELIVERY_THRESHOLD);
 
   const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [settingsRevision, setSettingsRevision] = useState<number>(0);
 
   const saveCoupons = (newCoupons: Coupon[]) => {
     setCoupons(newCoupons);
@@ -91,15 +81,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (error) return;
     if (remoteFee !== undefined) {
       setBaseDeliveryCharge(remoteFee);
-      try {
-        localStorage.setItem("lebistro_delivery_charge", String(remoteFee));
-      } catch {}
     }
     if (remoteThreshold !== undefined) {
       setFreeDeliveryThreshold(remoteThreshold);
-      try {
-        localStorage.setItem("lebistro_free_delivery_threshold", String(remoteThreshold));
-      } catch {}
     }
   }, []);
 
@@ -109,6 +93,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     try {
       localStorage.removeItem("lebistro_coupons");
+      localStorage.removeItem("lebistro_delivery_charge");
+      localStorage.removeItem("lebistro_free_delivery_threshold");
     } catch {}
 
     const loadInitial = async () => {
@@ -125,7 +111,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     const unsubSettings = settingsService.subscribeToSettings({
       onChange: () => {
-        if (isMounted) syncSettingsFromBackend();
+        if (isMounted) {
+          syncSettingsFromBackend();
+          setSettingsRevision((v) => v + 1);
+        }
       },
     });
 
@@ -136,14 +125,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     };
   }, [syncCouponsFromBackend, syncSettingsFromBackend]);
 
-  // Refresh coupons when CartDrawer or CheckoutModal is open, on window focus, and periodically while open
+  // Refresh coupons & settings when CartDrawer or CheckoutModal is open, on window focus, and periodically while open
   useEffect(() => {
     if (isCartOpen || isCheckoutOpen) {
       syncCouponsFromBackend();
+      syncSettingsFromBackend();
     }
 
     const handleFocus = () => {
       syncCouponsFromBackend();
+      syncSettingsFromBackend();
     };
     window.addEventListener("focus", handleFocus);
 
@@ -151,6 +142,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (isCartOpen || isCheckoutOpen) {
       intervalId = setInterval(() => {
         syncCouponsFromBackend();
+        syncSettingsFromBackend();
       }, 5000);
     }
 
@@ -158,7 +150,31 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("focus", handleFocus);
       if (intervalId) clearInterval(intervalId);
     };
-  }, [isCartOpen, isCheckoutOpen, syncCouponsFromBackend]);
+  }, [isCartOpen, isCheckoutOpen, syncCouponsFromBackend, syncSettingsFromBackend]);
+
+  // Keep cart item prices in sync with live menuItems from Supabase
+  useEffect(() => {
+    if (menuItems.length === 0) return;
+    const liveMap = new Map(menuItems.map((m) => [m.id, m]));
+    setCart((prev) => {
+      if (prev.length === 0) return prev;
+      let changed = false;
+      const updated = prev.map((ci) => {
+        const liveItem = liveMap.get(ci.item.id);
+        if (
+          liveItem &&
+          (ci.item.price !== liveItem.price ||
+            ci.item.name !== liveItem.name ||
+            ci.item.isAvailable !== liveItem.isAvailable)
+        ) {
+          changed = true;
+          return { ...ci, item: { ...ci.item, ...liveItem } };
+        }
+        return ci;
+      });
+      return changed ? updated : prev;
+    });
+  }, [menuItems]);
 
   // Load cart from localStorage on mount
   useEffect(() => {
@@ -248,19 +264,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const updateBaseDeliveryCharge = (charge: number) => {
     const val = Math.max(0, Math.round(charge));
     setBaseDeliveryCharge(val);
-    try {
-      localStorage.setItem("lebistro_delivery_charge", String(val));
-    } catch {}
-    settingsService.updateDeliveryCharge(val);
+    settingsService.updateDeliveryCharge(val).then(({ error }) => {
+      if (error) syncSettingsFromBackend();
+    });
   };
 
   const updateFreeDeliveryThreshold = (threshold: number) => {
     const val = Math.max(0, Math.round(threshold));
     setFreeDeliveryThreshold(val);
-    try {
-      localStorage.setItem("lebistro_free_delivery_threshold", String(val));
-    } catch {}
-    settingsService.updateFreeDeliveryThreshold(val);
+    settingsService.updateFreeDeliveryThreshold(val).then(({ error }) => {
+      if (error) syncSettingsFromBackend();
+    });
   };
 
   const addCoupon = (couponData: Omit<Coupon, "id">) => {
@@ -397,6 +411,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           applyCoupon,
           removeAppliedCoupon,
           couponDiscount,
+          settingsRevision,
         }}
       >
         {children}
